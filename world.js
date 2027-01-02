@@ -1,5 +1,5 @@
 const rock=color('#756d61'), grass=color('#687d50'), sand=color('#9a815f'), snow=color('#e0e5df'), pine=color('#315847'), bark=color('#66503c'), asphalt=color('#41494b'), white=color('#ddd7c4'), steel=color('#999f9c');
-function terrainColor(x,d,y){let n=fb(x/34+7,d/37),high=y-base(d),dry=smooth((d-750)/850);let g=grass.map((v,i)=>mix(v,sand[i],dry*.82));let c=g.map((v,i)=>mix(v,rock[i],smooth((high-32)/70)));return tint(c,.83+n*.33)}
+function terrainColor(x,d,y){let n=fb(x/34+7,d/37),high=y-base(d),dry=smooth((d-13500)/8000);let g=grass.map((v,i)=>mix(v,sand[i],dry*.48));let c=g.map((v,i)=>mix(v,rock[i],smooth((high-45)/95)));return tint(c,.80+n*.40)}
 function tp(x,d){return [x,ground(x,d),-d]}
 function tn(x,d){return unit([ground(x-1,d)-ground(x+1,d),2,ground(x,d+1)-ground(x,d-1)])}
 const letters={
@@ -37,7 +37,7 @@ function flags(m,d){
 const chunks=[];
 function createWorldChunk(start){
  let savedSeed=seed;seed=(Math.imul(start+160,2654435761)^82461)>>>0;
- let moving=new Mesh(),waterMesh=new Mesh();
+ let moving=new Mesh(),waterMesh=new Mesh(),landform=new Mesh();
  let m=new Mesh(),xs=[];
  for(let x=-1296;x< -480;x+=16)xs.push(x);
  for(let x=-480;x<480;x+=8)xs.push(x);
@@ -74,7 +74,7 @@ function createWorldChunk(start){
   strip(d,d+4,-4.25,4.25,.20,asphalt);
   strip(d,d+4,-4.02,-3.89,.225,white);strip(d,d+4,3.89,4.02,.225,white);
   if(((d-start)/4)%3===0)strip(d,d+2.3,-.075,.075,.23,white);
-  if(d>=0&&d<1700){strip(d,d+4,-8.6,-5.9,.28,color('#918a79'));strip(d,d+4,5.9,8.6,.28,color('#918a79'))}
+  if(location.hash!=="#umling"&&d>=0&&d<1700){strip(d,d+4,-8.6,-5.9,.28,color('#918a79'));strip(d,d+4,5.9,8.6,.28,color('#918a79'))}
  }
  // Broken, slightly wandering rubber deposits follow the road surface.
  for(let d=start+7;d<start+275;d+=31+rand()*38){
@@ -107,6 +107,7 @@ function createWorldChunk(start){
  for(let k=0;k<180;k++){
   let d=start+rand()*320;if(d<0||d>END+150)continue;
   let side=rand()<.5?-1:1,dist=9+Math.pow(rand(),1.5)*155,x=center(d)+side*dist,y=ground(x,d)-.3,z=-d;
+  if(d>12000&&rand()<.58)continue;
   if(d<12000&&dist>14&&rand()>(d/18000)){
    let h=3+rand()*6,co=tint(pine,.8+rand()*.5);
    props.tube([x,y,z],[x,y+h*.65,z],h*.032,h*.018,bark,5);
@@ -158,7 +159,7 @@ function createWorldChunk(start){
    }
   }
  }
- if(start<=1700&&start+320>0){
+ if(location.hash!=="#umling"&&start<=1700&&start+320>0){
   for(let d=Math.max(8,start+8);d<Math.min(1700,start+320);d+=17)for(let side of [-1,1]){
    let x=center(d)+side*(15+rand()*7),y=base(d),z=-d,h=5+rand()*11,w=5+rand()*4;
    let wall=color(['#ab8d75','#bb9d82','#998a79','#c2aa91'][Math.floor(rand()*4)]);
@@ -189,28 +190,49 @@ function createWorldChunk(start){
   if(d>=start&&d<start+320)placeSign(props,d,name);
  }
  for(let d of [14200,18700,22200])if(d>=start&&d<start+320)flags(moving,d);
- // Wind-blown grasses and alpine shrubs beside the road.
- for(let k=0;k<170;k++){
-  let d=start+rand()*320;if(d<0||d>END)continue;
-  let side=rand()<.5?-1:1,offset=9+rand()*32,x=center(d)+side*offset*roadScale(d);
-  let y=ground(x,d)-.16,z=-d,h=.22+rand()*.48;
+ // Match the actual terrain triangles so plants stay rooted on slopes.
+ function plantY(x,d){
+  let j=pad+Math.floor((d-start)/8),v=(d-start)/8-Math.floor((d-start)/8);
+  let lo=0,hi=xs.length-1;
+  while(hi-lo>1){let mid=(lo+hi)>>1;if(xs[mid]>x)hi=mid;else lo=mid}
+  let u=clamp((x-xs[lo])/(xs[hi]-xs[lo]),0,1);
+  let a=rows[j][lo],b=rows[j][hi],c=rows[j+1][hi],e=rows[j+1][lo];
+  return u>=v?a+(b-a)*u+(c-b)*v:a+(c-e)*u+(e-a)*v;
+ }
+ // Patchy meadow grasses, herbs and low alpine plants extend into the valley.
+ for(let k=0;k<2200;k++){
+  let d=start+rand()*320;if(d<0||d>=END)continue;
+  let side=rand()<.5?-1:1,near=k<1800;
+  let offset=k<1100?7.2+rand()*28:near?25+Math.pow(rand(),1.35)*65:85+rand()*155;
+  if(d<1700&&offset<27)continue;
+  if(d>6000&&d<16600&&Math.abs(side*offset-33)<7)continue;
+  let x=center(d)+side*offset*roadScale(d);
+  if(Math.abs(x)>470||noise(x*.055,d*.055)<.24)continue;
+  let y=plantY(x,d)-.045,z=-d,h=.19+rand()*.52;
   let dry=smooth((routeD(d)-750)/1000);
-  let co=grass.map((v,i)=>mix(v,sand[i],dry*.65));
-  for(let j=0;j<5;j++){
-   let a=j*1.2566+rand()*.3,dx=Math.cos(a)*.10,dz=Math.sin(a)*.10;
-   moving.tri([x-dz*.32,y,z+dx*.32],[x+dz*.32,y,z-dx*.32],
-    [x+dx*1.8+.06,y+h*(.7+rand()*.4),z+dz*1.8],tint(co,.75+rand()*.5));
+  let co=grass.map((v,i)=>mix(v,sand[i],dry*.75));
+  let blades=near?4+Math.floor(rand()*3):3;
+  for(let j=0;j<blades;j++){
+   let a=j*2.399+rand()*.6,dx=Math.cos(a),dz=Math.sin(a);
+   let bx=x+dx*.045,bz=z+dz*.045,hh=h*(.65+rand()*.55);
+   let left=[bx-dz*.023,y,bz+dx*.023],right=[bx+dz*.023,y,bz-dx*.023];
+   let tip=[bx+dx*hh*.42+.035,y+hh,bz+dz*hh*.42];
+   moving.tri(left,right,tip,[tint(co,.58),tint(co,.64),tint(co,.95+rand()*.28)]);
   }
-  if(k%9===0&&offset>17){
-   let shrub=tint(co,.72);
+  if(near&&k%14===0&&offset>13){
+   let shrub=tint(co,.75);
    for(let j=0;j<3;j++){
-    let dx=(rand()-.5)*.8,dz=(rand()-.5)*.8;
-    props.ball([x+dx,y+.32,z+dz],[.38,.38+rand()*.25,.4],shrub,7,4);
+    let dx=(rand()-.5)*.65,dz=(rand()-.5)*.65;
+    props.ball([x+dx,y+.16,z+dz],[.24,.22+rand()*.18,.26],shrub,6,3);
    }
   }
-  if(k%13===0&&dry<.7){
-   let bloom=color(k%2?'#e1b957':'#a68cce');
-   moving.ball([x,y+h,z],[.055,.06,.055],bloom,6,3);
+  if(near&&k%19===0&&dry<.78){
+   let bloom=color(k%2?'#e1b957':'#a68cce'),top=y+h*.85;
+   for(let j=0;j<5;j++){
+    let a=j*Math.PI*2/5,b=a+.8;
+    moving.tri([x,top-.025,z],[x+Math.cos(a)*.07,top,z+Math.sin(a)*.07],
+     [x+Math.cos(b)*.07,top,z+Math.sin(b)*.07],bloom);
+   }
   }
  }
  if(start<=16000&&start+320>6000){
@@ -227,7 +249,8 @@ function createWorldChunk(start){
   for(let side of [-1,1]){props.box([x+side*6.5,y+2.8,z],[1.6,5.6,2.1],rock);props.box([x+side*6.5,y+5.5,z],[2.0,.4,2.4],sand)}
   props.box([x,y+6,z],[15,1.1,2.4],rock);props.box([x,y+6.65,z],[15.8,.25,2.7],sand);
  }
- let result={start,terrain:upload(m),road:upload(road),props:upload(props),moving:upload(moving),water:upload(waterMesh)};
+ addLandmarks(props,waterMesh,start,landform);
+ let result={start,terrain:upload(m),road:upload(road),props:upload(props),moving:upload(moving),water:upload(waterMesh),landform:upload(landform)};
  seed=savedSeed;return result;
 }
 // Keep the nearby terrain on the GPU as the expedition advances.
@@ -236,7 +259,7 @@ function ensureWorld(d){
  for(let i=chunks.length-1;i>=0;i--){
   let ch=chunks[i];
   if(ch.start<current-640||ch.start>current+1920){
-   for(let mesh of [ch.terrain,ch.road,ch.props,ch.moving,ch.water])for(let key of ['p','n','c'])gl.deleteBuffer(mesh[key]);
+   for(let mesh of [ch.terrain,ch.road,ch.props,ch.moving,ch.water,ch.landform])for(let key of ['p','n','c'])gl.deleteBuffer(mesh[key]);
    chunks.splice(i,1);
   }
  }

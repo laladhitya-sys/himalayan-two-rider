@@ -190,6 +190,13 @@ function bikeMesh(which,variant=0){
  cappedTube(m,[0,1.03,-.58],[0,1.03,-.70],.145,.14,black,24);
  cappedTube(m,[0,1.03,-.70],[0,1.03,-.715],.133,.133,chrome,24);
  m.ball([0,1.03,-.721],[.119,.119,.027],matColor(color('#e3ddcb'),6),20,10);
+ // Auxiliary fog lamps mounted on the crash bars.
+ for(let s of [-1,1]){
+  m.tube([s*.18,.85,-.51],[s*.30,.88,-.56],.018,.018,black,8);
+  cappedTube(m,[s*.30,.88,-.54],[s*.30,.88,-.62],.064,.060,black,14);
+  cappedTube(m,[s*.30,.88,-.62],[s*.30,.88,-.63],.055,.055,chrome,14);
+  m.ball([s*.30,.88,-.635],[.046,.046,.013],matColor(color('#bba879'),5),12,6);
+ }
  if(isNew){
   m.box([0,1.03,-.748],[.16,.018,.01],dark);m.box([0,1.03,-.749],[.018,.16,.01],dark);
   let glass=matColor(color('#53646a'),5);
@@ -211,32 +218,6 @@ function bikeMesh(which,variant=0){
   m.tube([s*.11,1.01,-.60],[s*.22,1.01,-.61],.018,.018,metal);
   m.ball([s*.23,1.01,-.61],[.047,.038,.05],trim,10,5);
  }
- // Helmet, jacket panels, protective armour, gloves and boots.
- let cloth=color('#293941'),panel=color(variant?'#2f8594':'#b98339');
- m.ball([0,1.11,.19],[.20,.16,.18],cloth);
- m.ball([0,1.37,.04],[.25,.32,.17],cloth,18,10);
- m.ball([0,1.38,.19],[.17,.23,.08],panel,12,7);
- m.ball([0,1.38,.23],[.13,.18,.055],dark,12,7);
- for(let s of [-1,1]){
-  m.ball([s*.22,1.51,.02],[.095,.095,.09],panel);
-  m.tube([s*.22,1.5,.01],[s*.31,1.28,-.23],.084,.07,cloth);
-  m.tube([s*.31,1.28,-.23],[s*.48,1.16,-.40],.07,.05,cloth);
-  m.ball([s*.48,1.16,-.40],[.065,.058,.07],rubber);
-  m.tube([s*.14,1.12,.22],[s*.25,.82,-.02],.105,.087,cloth);
-  m.tube([s*.25,.82,-.02],[s*.23,.48,.17],.085,.062,cloth);
-  m.box([s*.23,.46,.11],[.13,.13,.27],rubber);
- }
- m.ball([0,1.73,-.055],[.17,.195,.18],panel,24,12);
- let visor=matColor(color('#27353b'),5);
- m.ball([0,1.75,-.19],[.145,.083,.075],visor,18,8);
- for(let s of [-1,1]){
-  m.quad([s*.155,1.80,-.055],[s*.166,1.79,-.12],[s*.134,1.70,-.21],[s*.158,1.71,-.075],visor);
-  cappedTube(m,[s*.158,1.755,-.065],[s*.173,1.755,-.065],.025,.022,dark,10);
-  m.ball([s*.31,1.28,-.23],[.075,.075,.075],dark,10,5);
-  m.tube([s*.45,1.18,-.37],[s*.48,1.16,-.40],.058,.055,trim,8);
- }
- m.quad([-.11,1.84,-.10],[.11,1.84,-.10],[.12,1.80,-.25],[-.12,1.80,-.25],panel);
- m.box([0,1.91,-.04],[.035,.018,.23],dark);
  return upload(m);
 }
 const bikes={450:[bikeMesh(450),bikeMesh(450,1)],410:[bikeMesh(410),bikeMesh(410,1)]};

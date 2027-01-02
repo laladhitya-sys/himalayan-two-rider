@@ -12,6 +12,10 @@ function fb(x,y){return noise(x,y)*.55+noise(x*2.1+13,y*2.1)*.27+noise(x*4.3,y*4
 const END=24000;
 const routeD=d=>d/10;
 const hairpins=[[13900,390],[18000,-410],[21200,390]];
+const bridgeSites=[7100,8900,11000,15300,18600];
+const tunnelSites=[14380,20250],tunnelLength=280;
+const elevationProfile=[[0,0],[1600,4],[4200,15],[7300,50],[10500,220],[13000,380],
+ [16000,425],[19000,550],[21500,710],[24000,480]];
 function center(d){
  let x=23*Math.sin(d/105)+42*Math.sin(d/245)+9*Math.sin(d/43)*smooth(d/350)
       +18*Math.sin(d/36)*smooth((d-8000)/4200)+7*Math.sin(d/18)*smooth((d-15000)/3500);
@@ -20,7 +24,11 @@ function center(d){
 }
 function roadSlope(d){return (center(d+.1)-center(d-.1))/.2}
 function roadScale(d){return Math.hypot(1,roadSlope(d))}
-function base(d){let r=routeD(d);return .027*r+5*Math.sin(r/115)+2*Math.sin(r/48)+1.2*Math.sin(d/61)*smooth(d/300)}
+function base(d){
+ let k=0;while(k<elevationProfile.length-2&&d>elevationProfile[k+1][0])k++;
+ let [a,h]=elevationProfile[k],[b,j]=elevationProfile[k+1];
+ return mix(h,j,smooth((d-a)/(b-a)))+1.2*Math.sin(d/61)*smooth(d/300);
+}
 function ground(x,d){
  let side=Math.abs(x-center(d))/roadScale(d),rise=mix(.24,1,smooth((routeD(d)-130)/650));
  let wx=x+38*(noise(x/230+4,d/230)-.5),wd=d+48*(noise(x/210,d/210+9)-.5);
@@ -35,7 +43,13 @@ function ground(x,d){
  let mountain=32+150*Math.pow(broad,1.5)+87*ridge*ridge+28*ridge*spur*spur+12*ridge*spur*crag+5*ridge*crag*splinter-erosion;
  let flank=smooth((side-32)/295);
  let farRange=smooth((d-END-160)/350)*(75+125*ridge*ridge+35*spur*ridge);
- return base(d)+mountain*flank*rise+farRange+(fb(x/24,d/28)-.5)*7*smooth((side-13)/45);
+ let y=base(d)+mountain*flank*rise+farRange+(fb(x/24,d/28)-.5)*7*smooth((side-13)/45);
+ // Transverse river beds pass below the road at the bridge sites.
+ for(let at of bridgeSites){let along=Math.abs(d-at);if(along<30&&Math.abs(x-center(d))<115){
+  let cut=(1-smooth((along-12)/18))*(1-smooth((Math.abs(x-center(d))-80)/35));
+  y-=4.8*cut;
+ }}
+ return y;
 }
 function color(hex){let n=parseInt(hex.replace('#',''),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}
 function tint(c,k){return c.map(v=>clamp(v*k,0,1))}

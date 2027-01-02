@@ -1,0 +1,22 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const read=f=>fs.readFileSync(__dirname+'/'+f,'utf8');
+let strokes=0,flakes=0;
+const ink={setTransform(){},clearRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){strokes++},arc(){flakes++},fill(){}};
+const canvas={width:0,height:0,getContext:()=>ink};
+let ctx={document:{getElementById:()=>canvas},innerWidth:1280,innerHeight:720,devicePixelRatio:1,Math,
+ routeD:d=>d/10,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),smooth:v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)}};
+let {render,count}=vm.runInNewContext(read('speedfx.js')+';({render:renderSpeedEffects,count:()=>gritParticles.length})',ctx);
+render(1/60,0,0,65,0,true);assert.equal(strokes,0);assert.equal(flakes,0);
+render(1/60,15,0,65,.1,true);assert.equal(count(),0,'Road grit stays off at low speed');
+for(let i=0;i<30;i++)render(1/60,38,0,74,1,true);
+assert.ok(strokes>0);assert.equal(flakes,0,'No snow on the plains');
+assert.ok(count()>0,'High speed creates road grit particles');
+let before=flakes;for(let i=0;i<30;i++)render(1/60,38,19000,74,1,true);
+assert.ok(flakes>before,'Snow appears in the mountains');
+let make=vm.runInNewContext(read('engine.js')+';makeExhaustSample',{Math,Float32Array});
+let audio={sampleRate:24000,createBuffer:(channels,length)=>{let data=new Float32Array(length);return {getChannelData:()=>data}}};
+let a=make(audio,0).getChannelData(0),b=make(audio,5).getChannelData(0);
+assert.ok(a.every(Number.isFinite));assert.ok(a.some(v=>Math.abs(v)>.1));
+assert.ok(a.some((v,i)=>Math.abs(v-b[i])>.01),'Exhaust pulses vary');
+console.log('Passed: wind, mountain snow and exhaust pulse generation.');

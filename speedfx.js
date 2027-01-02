@@ -1,6 +1,6 @@
 /* Perspective air and snow particles moving past the rider. */
 const speedCanvas=document.getElementById('speedfx'),speedInk=speedCanvas.getContext('2d');
-let airParticles=[],snowParticles=[],fxSeed=93817;
+let airParticles=[],snowParticles=[],gritParticles=[],fxSeed=93817;
 function fxRandom(){fxSeed=(Math.imul(fxSeed,1664525)+1013904223)>>>0;return fxSeed/4294967296}
 function spawnParticle(snow,fov,aspect,initial){
  let z=initial?1+fxRandom()*48:38+fxRandom()*16;
@@ -41,6 +41,26 @@ function renderSpeedEffects(dt,speed,d,fov,strength,active){
    let tail=project(p,p.z+speed*p.rate*(.035+.05*wind));
    ctx.strokeStyle='rgba(219,235,239,'+(wind*strength*Math.min(.29,radial*.38)*p.size)+')';
    ctx.lineWidth=.65+wind*.75*p.size;ctx.beginPath();ctx.moveTo(tail[0],tail[1]);ctx.lineTo(a[0],a[1]);ctx.stroke();
+  }
+ }
+ // Fine road grit streams past the lower part of the camera at highway speed.
+ let grit=smooth((speed-22)/15);
+ if(grit>0){
+  function gritSpawn(initial){
+   let z=initial?1.5+fxRandom()*38:30+fxRandom()*16;
+   let span=Math.tan(fov*Math.PI/360)*z*aspect;
+   return {x:(fxRandom()*2-1)*span*1.12,y:-.3-fxRandom()*2.3,z,
+    size:.007+fxRandom()*.020,rate:.85+fxRandom()*.55};
+  }
+  if(!gritParticles.length)gritParticles=Array.from({length:145},()=>gritSpawn(true));
+  for(let i=0;i<Math.floor(145*grit);i++){
+   let p=gritParticles[i];p.z-=speed*p.rate*dt*1.7;
+   if(p.z<.8){gritParticles[i]=gritSpawn(false);continue}
+   let a=project(p,p.z),tail=project(p,p.z+speed*p.rate*.009);
+   if(a[0]<0||a[0]>width||a[1]<0||a[1]>height){gritParticles[i]=gritSpawn(false);continue}
+   ctx.strokeStyle='rgba(218,202,170,'+(.18+grit*.29)+')';
+   ctx.lineWidth=clamp(p.size*focal/p.z,.65,2.6);
+   ctx.beginPath();ctx.moveTo(tail[0],tail[1]);ctx.lineTo(a[0]+.15,a[1]+.15);ctx.stroke();
   }
  }
  if(snow>0){
@@ -120,6 +140,11 @@ function renderRoadSpray(dt,s){
   ]){
    let pos=transformPoint(s.bikeMat,p),facing=dot(unit(sub(s.eye,pos)),dir);
    if(facing>0)stamp(img,pos,r,alpha*clamp(facing*2,0,1),true);
+  }
+  if(s.fogLamps)for(let x of [-.30,.30]){
+   let pos=transformPoint(s.bikeMat,[x,.88,-.65]),dir=[-s.bikeMat[8],-s.bikeMat[9],-s.bikeMat[10]];
+   let facing=dot(unit(sub(s.eye,pos)),dir);
+   if(facing>0)stamp(fxSprites.head,pos,.12,.75*clamp(facing*2,0,1),true);
   }
  }
  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';

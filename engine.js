@@ -22,22 +22,25 @@ function makeExhaustSample(ctx,variant){
  }
  return buffer;
 }
+const VOICES={450:{cyl:1,rev:1,pitch:1,gain:1,tone:820},410:{cyl:1,rev:1,pitch:.85,gain:1.05,tone:600},
+ 230:{cyl:1,rev:1.15,pitch:1.28,gain:.85,tone:1100},250:{cyl:4,rev:2,pitch:1.9,gain:.42,tone:1900},1000:{cyl:4,rev:1.75,pitch:1.35,gain:.6,tone:1500}};
 function scheduleExhaust(){
  if(!audioCtx||!exhaustBus)return;
  let ctx=audioCtx,now=ctx.currentTime,s=audioState;
  if(!s.active||muted||ctx.state!=='running'){nextFire=0;return}
  if(nextFire<now+.008||nextFire>now+.18)nextFire=now+.012;
  while(nextFire<now+.095){
-  let firingRate=Math.max(10,s.rpm/120),interval=1/firingRate;
+  const voice=VOICES[s.cc]||VOICES[450];
+  let firingRate=Math.max(10,s.rpm*voice.rev*voice.cyl/120),interval=1/firingRate;
   // Ignition cuts leave short gaps at the limiter.
   let cut=s.limiter&&((nextFire-cutStart)%.065)<.028;
   if(!cut){
    let src=ctx.createBufferSource(),gain=ctx.createGain();
    let variant=(fireIndex++*5+Math.floor(Math.random()*4))%4+(s.gas?4:0);
    src.buffer=exhaustSamples[variant];
-   src.playbackRate.value=.97+Math.random()*.06;
+   src.playbackRate.value=voice.pitch*(.97+Math.random()*.06);
    let load=s.gas?1:.48;
-   gain.gain.value=(.72+Math.random()*.13)*load;
+   gain.gain.value=(.72+Math.random()*.13)*load*voice.gain;
    src.connect(gain);gain.connect(exhaustBus);
    src.onended=()=>{src.disconnect();gain.disconnect()};
    src.start(nextFire);
@@ -72,18 +75,30 @@ function audioStart(){
   if(ctx.state==='suspended')ctx.resume().catch(()=>{});
  }catch(e){console.warn('Audio unavailable',e)}
 }
+function makeBackfireBuffer(ctx,variant=0){
+ let rate=ctx.sampleRate,buf=ctx.createBuffer(1,Math.floor(rate*.7),rate),data=buf.getChannelData(0);
+ let low=0,mid=0,seed=743+variant*593;
+ for(let i=0;i<data.length;i++){
+  let t=i/rate;seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  let n=seed/2147483648-1;low+=.035*(n-low);mid+=.23*(n-mid);
+  let attack=1-Math.exp(-t*6500),pressure=Math.sin(2*Math.PI*(62+variant*6)*t)*Math.exp(-t*24);
+  let crack=(n-mid)*Math.exp(-t*190),body=mid*Math.exp(-t*58);
+  let ring=Math.sin(2*Math.PI*(175+variant*13)*t)*Math.exp(-t*43);
+  let boom=Math.sin(2*Math.PI*(48+variant*4)*t*(1-.35*t))*Math.exp(-t*8);
+  data[i]=attack*Math.tanh(3.2*(1.3*boom+.9*crack+body+low*2.6*Math.exp(-t*9)+.3*pressure+.1*ring))*Math.min(1,(data.length-i)/(rate*.05));
+ }
+ return buf;
+}
+let backfireBuffers=null;
 function playBackfire(rpm){
  if(!audioCtx||!audioMaster||muted)return;
- let ctx=audioCtx,rate=ctx.sampleRate,buf=ctx.createBuffer(1,Math.floor(rate*.13),rate),data=buf.getChannelData(0),low=0;
- for(let i=0;i<data.length;i++){
-  let t=i/rate,n=Math.random()*2-1;low+=.12*(n-low);
-  data[i]=((n-low)*.72+low*.9+Math.sin(t*2*Math.PI*190)*.23)*Math.exp(-t*55)*Math.min(1,t*3500);
- }
- let now=ctx.currentTime+.015,count=rpm>5500?3:2;
+ let ctx=audioCtx;if(!backfireBuffers)backfireBuffers=Array.from({length:4},(_,i)=>makeBackfireBuffer(ctx,i));
+ let now=ctx.currentTime+.015,count=rpm>6000?3:1+(Math.random()<.6?1:0);
  for(let i=0;i<count;i++){
-  let src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=buf;src.playbackRate.value=.85+Math.random()*.35;
-  gain.gain.value=(.45+Math.random()*.2)*(1-i*.18);src.connect(gain);gain.connect(audioMaster);
-  src.onended=()=>{src.disconnect();gain.disconnect()};src.start(now+i*.085+Math.random()*.018);
+  let src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=backfireBuffers[Math.floor(Math.random()*4)];
+  src.playbackRate.value=.88+Math.random()*.21;
+  gain.gain.value=(1.05+Math.random()*.22)*(1-i*.23);src.connect(gain);gain.connect(audioMaster);
+  src.onended=()=>{src.disconnect();gain.disconnect()};src.start(now+i*.065+Math.random()*.018);
  }
 }
 function audioUpdate(s,active,gas){
@@ -91,11 +106,11 @@ function audioUpdate(s,active,gas){
  let t=audioCtx.currentTime,on=active&&!muted?1:0,rpm=s.rpm||1350;
  if(s.limiter&&!wasLimiting)cutStart=t;
  wasLimiting=!!s.limiter;
- audioState={active:!!on,rpm,gas,limiter:!!s.limiter};
+ audioState={cc:s.cc,active:!!on,rpm,gas,limiter:!!s.limiter};
  const set=(p,v,rate=.05)=>p.setTargetAtTime(v,t,rate);
  let exhaustLevel=.42+Math.min(rpm/7900,1)*.25+(gas?.13:0);
  set(exhaustBus.gain,on*(s.shiftTime>0?.18:exhaustLevel),.025);
- set(exhaustFilter.frequency,(s.cc===410?650:820)+rpm*(gas?.36:.16),.045);
+ set(exhaustFilter.frequency,(VOICES[s.cc]||VOICES[450]).tone+rpm*(gas?.36:.16),.045);
  set(intakeGain.gain,on*(gas?.018+rpm/7900*.045:.006),.045);
- set(windGain.gain,on*Math.pow(s.speed/39,2)*.055,.10);
+ set(windGain.gain,on*Math.min(2,Math.pow(s.speed/39,2))*.055,.10);
 }

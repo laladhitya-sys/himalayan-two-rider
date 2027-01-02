@@ -7,6 +7,7 @@ const atmosphere=program(`
  varying vec2 uv;
  uniform vec3 uRight,uUp,uForward,uEye,uSun;
  uniform float uAspect,uTime,uTanFov;
+ uniform vec3 uGrade;
  float h(vec2 p){
   vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);
   return fract((q.x+q.y)*q.z);
@@ -42,5 +43,5 @@ const atmosphere=program(`
    col=mix(col,vec3(1.,.88,.71),wisps*smoothstep(.15,.55,y)*.24);
   }
   col=mix(col,horizon,1.-smoothstep(-.12,.035,y));
-  gl_FragColor=vec4(pow(aces(col),vec3(1./2.2)),1.);
+  gl_FragColor=vec4(pow(aces(col),vec3(1./2.2))*uGrade,1.);
  }`);

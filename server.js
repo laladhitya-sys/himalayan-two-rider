@@ -7,7 +7,7 @@ function allowAdmission(){
  let now=Date.now();if(now-admissionWindow>=60000){admissionWindow=now;admissions=0}
  return ++admissions<=admissionLimit;
 }
-const files=new Map([['/','index.html'],['/index.html','index.html'],['/style.css','style.css'],...['game.js','atmosphere.js','detail.js','models.js','world.js','physics.js','engine.js','speedfx.js','cockpit.js','ride.js'].map(f=>['/'+f,f])]);
+const files=new Map([['/','index.html'],['/index.html','index.html'],['/style.css','style.css'],...['game.js','atmosphere.js','detail.js','models.js','world.js','physics.js','engine.js','speedfx.js','cockpit.js','features.js','ride.js'].map(f=>['/'+f,f])]);
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8'};
 function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))}
 function body(req){return new Promise((resolve,reject)=>{let s='';req.on('data',c=>{s+=c;if(s.length>4096){reject(Error('Request too large'));req.destroy()}});req.on('end',()=>{try{resolve(JSON.parse(s||'{}'))}catch{reject(Error('Invalid JSON'))}});req.on('error',reject)})}

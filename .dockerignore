@@ -1,0 +1,16 @@
+*
+!index.html
+!style.css
+!game.js
+!atmosphere.js
+!detail.js
+!models.js
+!world.js
+!physics.js
+!engine.js
+!speedfx.js
+!cockpit.js
+!features.js
+!ride.js
+!server.js
+!Dockerfile
